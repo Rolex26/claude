@@ -1,0 +1,50 @@
+# MediKiosk — the worker image.
+#
+# Same dependency tree as the app, a different entrypoint. The worker runs the
+# jobs that must not happen inside a request: OCR, transcription, and drafting the
+# clinical summary with the LLM adapter. None of these belong on the critical path
+# of a kiosk on hospital wifi, and all three can take seconds.
+#
+# It is a SEPARATE image rather than a second command on the app image for one
+# honest reason: the worker runs `tsx src/worker/index.ts` directly against the
+# TypeScript source, so it needs the dev toolchain (tsx) the runtime image drops.
+# Bundling the worker through `next build` was the alternative and it fights the
+# framework — Next's bundler is built for route handlers, not a long-lived BullMQ
+# consumer holding a Redis connection.
+#
+# Because it runs source, there is no build stage here: deps, then run.
+
+FROM node:22.22-alpine AS base
+RUN apk add --no-cache libc6-compat
+ENV PNPM_HOME="/pnpm" \
+    PATH="/pnpm:$PATH" \
+    NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable
+WORKDIR /app
+
+
+FROM base AS deps
+COPY package.json pnpm-lock.yaml ./
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile
+
+
+FROM base AS runtime
+RUN addgroup --system --gid 1001 nodejs \
+ && adduser --system --uid 1001 --ingroup nodejs nextjs
+
+# The worker needs node_modules (including tsx) and the source it executes. It
+# does NOT need .next/ — it never renders a page.
+COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
+COPY --chown=nextjs:nodejs package.json ./
+COPY --chown=nextjs:nodejs tsconfig.json ./
+COPY --chown=nextjs:nodejs src ./src
+COPY --chown=nextjs:nodejs content ./content
+COPY --chown=nextjs:nodejs drizzle.config.ts ./
+
+USER nextjs
+
+# No port. The worker is a consumer, not a server; it is reached through Redis,
+# not over HTTP. Its liveness is observable from the queue depth, not a healthcheck
+# endpoint. Compose restarts it on exit via `restart: unless-stopped`.
+CMD ["node", "--import", "tsx", "src/worker/index.ts"]

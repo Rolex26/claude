@@ -1,0 +1,371 @@
+# MediKiosk — the whole deployment, on one machine.
+#
+# This file is the on-prem story made concrete. A hospital that runs
+# `docker compose up` gets Postgres, Redis, MinIO, the app and the worker, and
+# NOTHING in this file reaches the internet at runtime. That is the point: §8
+# Module D says clinical text stays inside the building, and a compose file that
+# quietly depends on a hosted API would make that claim false.
+#
+#   docker compose up -d                    # the stack
+#   docker compose --profile ai up -d       # the stack plus a local Ollama
+#   docker compose --profile voice up -d    # the stack plus local speech-to-text
+#
+# Ollama is behind a profile rather than a default service because it wants a GPU
+# and several gigabytes of model weights. A judge cloning this on a laptop should
+# not have to pull llama3.1 to see the kiosk boot — DEMO_MODE=true serves the
+# seeded fixtures instead, and that is the default in .env.example.
+#
+# `voice` is a SEPARATE profile from `ai`, not a bigger one. Wanting local speech
+# recognition and wanting a local LLM are independent decisions — a hospital with a
+# GPU box for summaries may still take voice as typed input, and a clinic that wants
+# the microphone does not have to find 5GB for llama3.1 to get it.
+#
+# ── What is deliberately NOT here ────────────────────────────────────────────
+# No reverse proxy, no TLS termination, no cert automation. A hospital already has
+# an ingress and a certificate authority, and guessing at theirs would produce a
+# file they have to delete. APP_URL must be https in production (env.ts enforces
+# it), so whatever terminates TLS goes in front of the `app` service.
+
+name: medikiosk
+
+# Anchors. Repeating a healthcheck across services is how one of them drifts.
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  # Bounded, because a kiosk in a clinic runs for months without anyone looking
+  # at the disk. An unbounded json-file driver is a slow outage.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  # ── Postgres ───────────────────────────────────────────────────────────────
+  # Holds both tables of the two-table erasure design (§8 Module D):
+  # `consent_receipts` (append-only, no personal data) and `patient_data`
+  # (erasable PHI). Encryption of the PHI columns happens in the app via
+  # src/lib/crypto.ts, not here — a database-level TDE would leave the values
+  # readable to anyone with a psql session, which includes anyone with a backup.
+  postgres:
+    image: postgres:18-alpine
+    <<: [*restart, *logging]
+    environment:
+      POSTGRES_USER: medikiosk
+      POSTGRES_PASSWORD: medikiosk
+      POSTGRES_DB: medikiosk
+      # Deterministic collation, so an ORDER BY on a patient name sorts the same
+      # way on every host. Without this the image inherits the host locale.
+      POSTGRES_INITDB_ARGS: "--locale=C --encoding=UTF8"
+    ports:
+      # Bound to loopback on purpose. Publishing 5432 on 0.0.0.0 inside a
+      # hospital LAN exposes PHI to every device on that LAN.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Mounted at /var/lib/postgresql, NOT the /var/lib/postgresql/data you will
+      # see in every older example. The official images changed this at 18: PGDATA
+      # is now a major-version-specific subdirectory (/var/lib/postgresql/18/docker)
+      # so that `pg_upgrade --link` does not have to cross a mount boundary. An
+      # image at 18+ with a mount on the old path refuses to start rather than
+      # silently initialising a second cluster the next upgrade would not find.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medikiosk -d medikiosk"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  # ── Redis ──────────────────────────────────────────────────────────────────
+  # BullMQ queues plus the rate-limit counters. No PHI is stored here: a job
+  # payload carries an intake id, never the transcript. See src/worker/.
+  redis:
+    image: redis:8-alpine
+    <<: [*restart, *logging]
+    # appendonly so a restart mid-interview does not lose the OCR job for the
+    # document a patient just scanned.
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1000"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # ── MinIO ──────────────────────────────────────────────────────────────────
+  # Scanned documents and recorded audio. S3-compatible, so a hospital that
+  # already has object storage points S3_ENDPOINT at theirs and deletes this
+  # service — the adapter does not change.
+  minio:
+    image: minio/minio:RELEASE.2025-07-23T15-54-02Z
+    <<: [*restart, *logging]
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: medikiosk
+      MINIO_ROOT_PASSWORD: medikiosk-dev-secret
+      # ── Why a KMS key is not optional here ─────────────────────────────────
+      # `src/lib/storage.ts` sends `ServerSideEncryption: AES256` on every write,
+      # because a scanned prescription has no field-level encryption layer — SSE
+      # is the only protection those bytes get. MinIO refuses SSE outright
+      # without a KMS: `NotImplemented: Server side encryption specified but KMS
+      # is not configured`. Without this line every document and audio upload
+      # answers 500 while `/api/health` still reports storage reachable, because
+      # HeadBucket does not exercise encryption.
+      #
+      # This is MinIO's single-key mode (`name:base64-of-32-bytes`), which is
+      # meant for exactly this: one node, no KES server to run. A hospital with
+      # real key management points MINIO_KMS_KES_* at their KES instead and
+      # nothing in the app changes.
+      #
+      # The dev key is committed on purpose — it protects nothing but a laptop's
+      # test bucket, and a placeholder that stops the stack from booting would
+      # cost every reader the same debugging session. `env.ts` already refuses
+      # to boot in production while known dev secrets are in place; override it
+      # from `.env` with a key generated by
+      #   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:-medikiosk-dev-key:brWczUoy4hrY8NjSW6bOIo3T7tDN6Nwk23Lm82M0FGQ=}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  # One-shot. Creates the bucket and refuses anonymous access to it.
+  minio-init:
+    image: minio/mc:RELEASE.2025-07-21T05-28-08Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        mc alias set local http://minio:9000 medikiosk medikiosk-dev-secret
+        mc mb --ignore-existing local/medikiosk
+        # Explicit, because MinIO's default is already private and a future
+        # default change should not silently publish patient documents.
+        mc anonymous set none local/medikiosk
+        # Versioning gives us a recovery path for an accidental delete without
+        # weakening erasure: `mc rm --versions` is what the erasure job calls.
+        mc version enable local/medikiosk
+        # Encryption at the bucket, not only at the caller.
+        #
+        # `putObject` already asks for AES256 on every write, so this is
+        # belt-and-braces — but the braces matter: it also covers an object put
+        # there by `mc cp`, by the MinIO console, or by a future code path that
+        # forgets the header. It doubles as the read-only signal `pingStorage`
+        # uses, since this command is the one that fails when no KMS is
+        # configured, and failing HERE is a one-shot container exiting nonzero
+        # rather than a patient's upload returning 500 in the waiting room.
+        mc encrypt set sse-s3 local/medikiosk
+        echo "bucket ready"
+    restart: "no"
+
+  # ── The app ────────────────────────────────────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    <<: [*restart, *logging]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Service names, not 127.0.0.1 — inside the compose network loopback is
+      # the container itself.
+      DATABASE_URL: postgres://medikiosk:medikiosk@postgres:5432/medikiosk
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      # Harmless when ASR_ADAPTER is not `whisper` (nothing reads it), and required
+      # when it is: env.ts refuses the 127.0.0.1 default under NODE_ENV=production,
+      # which this service sets. See the `whisper` service below.
+      WHISPER_URL: http://whisper:8080
+      # Everything else comes from .env, which is gitignored. env.ts refuses to
+      # boot in production while the placeholders are still in place, so this
+      # stack will tell you exactly which keys to set.
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      # Node rather than curl: the runtime image has no curl and adding one to a
+      # production image to satisfy a healthcheck is a poor trade.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  # ── The worker ─────────────────────────────────────────────────────────────
+  # OCR, transcription and summary drafting run here, not in a request. A
+  # patient's document takes seconds to OCR and a summary takes longer; doing
+  # either inline would hold a connection open on a kiosk with flaky wifi.
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    <<: [*restart, *logging]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://medikiosk:medikiosk@postgres:5432/medikiosk
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      # The worker is what actually calls transcribe() — `POST /api/audio` only
+      # enqueues. If this is missing here and set only on `app`, local ASR fails in
+      # the one process that performs it.
+      WHISPER_URL: http://whisper:8080
+    env_file:
+      - path: .env
+        required: false
+
+  # ── Ollama (profile: ai) ───────────────────────────────────────────────────
+  # The default LLM adapter. Off by default because it needs weights:
+  #   docker compose --profile ai up -d
+  #   docker compose --profile ai exec ollama ollama pull llama3.1:8b
+  # Set OLLAMA_BASE_URL=http://ollama:11434 and DEMO_MODE=false to use it.
+  ollama:
+    image: ollama/ollama:0.12.11
+    profiles: ["ai"]
+    <<: [*restart, *logging]
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    # Uncomment on a GPU host. Left commented because an unsatisfiable device
+    # reservation makes the whole compose file fail to start on a laptop.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  # ── whisper.cpp (profile: voice) ───────────────────────────────────────────
+  # On-premise speech-to-text. This is the service that makes ASR_ADAPTER=whisper
+  # possible, and it is the reason the kiosk can offer a microphone without patient
+  # audio leaving the building:
+  #
+  #   pnpm fetch:whisper-model                     # ~148 MB into ./models
+  #   docker compose --profile voice up -d whisper
+  #   # then set ASR_ADAPTER=whisper in .env
+  #
+  # ── ENGLISH ONLY, and that is a property of the model ──────────────────────
+  # `ggml-base.en.bin` is an English-only Whisper checkpoint. Fed Hindi or Tamil
+  # speech it does not fail — it returns confident English-looking words, which is
+  # the worst possible output because it reaches a doctor looking like a transcript.
+  # So `src/adapters/asr/whisper.ts` refuses any locale but `en`, and the kiosk does
+  # not draw a microphone for hi/bn/mr/ta/te at all: voice is English-only today,
+  # every language types, and no language gets a silently-degraded transcript.
+  #
+  # Swapping in a multilingual checkpoint (`ggml-base.bin`) is NOT a one-line change:
+  # base-size multilingual accuracy on Indian-language clinical speech is not
+  # something this project has measured, and shipping it unmeasured would be the same
+  # mistake wearing a different filename. The per-language gate lives in
+  # `asrLanguages()` in src/adapters/registry.ts and is where that decision would go.
+  whisper:
+    # [CHECK] Verify this image before a demo. What is confirmed: `ggml-org` is the
+    # current org path (the `ghcr.io/ggerganov/...` you will find in older blog posts
+    # is stale), the published tags are `:main`, `:main-cuda`, `:main-musa` and
+    # `:main-vulkan` for linux/amd64 + linux/arm64, and there is NO `:server` tag —
+    # so the server binary has to be named in `command:` below.
+    #
+    # What is inferred rather than confirmed: that `whisper-server` is present. The
+    # upstream `.devops/main.Dockerfile` does a blanket `COPY --from=build /app /app`
+    # and sets `ENV PATH=/app/build/bin:$PATH` after `make base.en`, and the server
+    # docs show the binary at `./build/bin/whisper-server` — so it should be on PATH,
+    # but the Dockerfile never names it. One command settles it:
+    #
+    #   docker run --rm --entrypoint bash ghcr.io/ggml-org/whisper.cpp:main -c 'which whisper-server'
+    #
+    # `:main` is a moving tag, deliberately not digest-pinned: the same reasoning as
+    # OLLAMA_MODEL in env.ts — hospitals mirror their own registries and a pinned
+    # digest makes the default unpullable for them. Pin one in your own deployment.
+    image: ghcr.io/ggml-org/whisper.cpp:main
+    profiles: ["voice"]
+    <<: [*restart, *logging]
+    # `ENTRYPOINT ["bash", "-c"]` with no CMD, so this is a shell string rather than
+    # an argv list — a YAML list here would hand items 2..n to bash as $0, $1 … and
+    # they would be silently ignored.
+    #
+    #   --convert   the kiosk records audio/webm (Opus) via MediaRecorder, and
+    #               whisper.cpp itself only decodes WAV. This shells out to ffmpeg,
+    #               which the :main image ships. Without it every upload is refused
+    #               as an unreadable file.
+    #   -l en       forced, never `auto`. Language detection on an English-only model
+    #               is a coin flip that produces the confident-nonsense case above.
+    #   -nth 0.6    the no-speech threshold. A waiting room is noisy and Whisper
+    #               hallucinates on silence ("thank you for watching" is the famous
+    #               one); this is the upstream default, stated rather than inherited
+    #               because the adapter reads no_speech_prob back out of the response
+    #               and folds it into the confidence it reports to the doctor.
+    #   -t 4        threads. Raise it on a box with cores to spare; transcription is
+    #               a queued job, so latency here costs the patient nothing directly.
+    command: >-
+      whisper-server
+      --host 0.0.0.0
+      --port 8080
+      --model /models/ggml-base.en.bin
+      --convert
+      -l en
+      -nth 0.6
+      -t 4
+    volumes:
+      # A bind mount, not a named volume, on purpose: `pnpm fetch:whisper-model`
+      # writes to ./models on the host, and a named volume would mean the download
+      # script and the container disagree about where the weights are. Read-only
+      # because nothing in here should ever be written by the server.
+      - ./models:/models:ro
+    ports:
+      # Loopback only, like every other service here. This port takes an audio file
+      # with no authentication of any kind — publishing it on a hospital LAN would
+      # make a transcription service out of a clinical machine.
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # Deliberately NOT `curl -f`: there is no documented GET route on this server
+      # (`/inference` and `/load` are POST) so a 404 from `/` is a perfectly healthy
+      # server, and `-f` would treat it as dead. Dropping `-f` makes this exactly the
+      # question compose can answer — is something listening and speaking HTTP. The
+      # semantic check is `/api/health`, which asks the adapter, which asks this
+      # server whether the model is loaded.
+      test: ["CMD-SHELL", "curl -sS --max-time 3 -o /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # Loading a 148 MB model on a cold CPU-only container is not instant.
+      start_period: 60s
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  ollama-models:

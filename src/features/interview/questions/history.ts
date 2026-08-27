@@ -1,0 +1,306 @@
+import { FRAMEWORK, QUESTION_TYPE, SECTION, type Option, type Question } from '../types'
+
+const CONDITION_OPTIONS: readonly Option[] = [
+  {
+    value: 'diabetes',
+    label: {
+      en: 'Diabetes (sugar)',
+      hi: 'मधुमेह (शुगर)',
+      bn: 'ডায়াবেটিস (সুগার)',
+      mr: 'मधुमेह (साखर)',
+      ta: 'சர்க்கரை நோய்',
+      te: 'చక్కెర వ్యాధి (షుగర్)',
+    },
+  },
+  {
+    value: 'hypertension',
+    label: {
+      en: 'High blood pressure',
+      hi: 'उच्च रक्तचाप',
+      bn: 'উচ্চ রক্তচাপ',
+      mr: 'उच्च रक्तदाब',
+      ta: 'உயர் இரத்த அழுத்தம்',
+      te: 'అధిక రక్తపోటు',
+    },
+  },
+  {
+    value: 'thyroid',
+    label: {
+      en: 'Thyroid problem',
+      hi: 'थायरॉइड की समस्या',
+      bn: 'থাইরয়েডের সমস্যা',
+      mr: 'थायरॉइडची समस्या',
+      ta: 'தைராய்டு பிரச்சினை',
+      te: 'థైరాయిడ్ సమస్య',
+    },
+  },
+  {
+    value: 'asthma',
+    label: {
+      en: 'Asthma or breathing illness',
+      hi: 'दमा या सांस की बीमारी',
+      bn: 'হাঁপানি বা শ্বাসের রোগ',
+      mr: 'दमा किंवा श्वसनाचा आजार',
+      ta: 'ஆஸ்துமா அல்லது சுவாச நோய்',
+      te: 'ఆస్తమా లేదా శ్వాస సంబంధ వ్యాధి',
+    },
+  },
+  {
+    value: 'tuberculosis',
+    label: {
+      en: 'Tuberculosis (TB)',
+      hi: 'तपेदिक (टीबी)',
+      bn: 'যক্ষ্মা (টিবি)',
+      mr: 'क्षयरोग (टीबी)',
+      ta: 'காசநோய் (டி.பி)',
+      te: 'క్షయ (టీబీ)',
+    },
+  },
+  {
+    value: 'heart',
+    label: {
+      en: 'Heart problem',
+      hi: 'दिल की बीमारी',
+      bn: 'হৃদরোগ',
+      mr: 'हृदयविकार',
+      ta: 'இதய நோய்',
+      te: 'గుండె సమస్య',
+    },
+  },
+  {
+    value: 'kidney',
+    label: {
+      en: 'Kidney problem',
+      hi: 'गुर्दे की बीमारी',
+      bn: 'কিডনির সমস্যা',
+      mr: 'मूत्रपिंडाचा आजार',
+      ta: 'சிறுநீரக பிரச்சினை',
+      te: 'మూత్రపిండాల సమస్య',
+    },
+  },
+  {
+    value: 'liver',
+    label: {
+      en: 'Liver problem or jaundice',
+      hi: 'जिगर की बीमारी या पीलिया',
+      bn: 'যকৃতের সমস্যা বা জন্ডিস',
+      mr: 'यकृताचा आजार किंवा कावीळ',
+      ta: 'கல்லீரல் பிரச்சினை அல்லது மஞ்சள் காமாலை',
+      te: 'కాలేయ సమస్య లేదా కామెర్లు',
+    },
+  },
+  {
+    value: 'none',
+    label: {
+      en: 'None of these',
+      hi: 'इनमें से कोई नहीं',
+      bn: 'এগুলির কোনওটি নয়',
+      mr: 'यांपैकी काहीही नाही',
+      ta: 'இவற்றில் எதுவும் இல்லை',
+      te: 'వీటిలో ఏదీ కాదు',
+    },
+    exclusive: true,
+  },
+]
+
+export const HISTORY_QUESTIONS: readonly Question[] = [
+  {
+    key: 'past.conditions',
+    section: SECTION.past,
+    type: QUESTION_TYPE.multi,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: false,
+    prompt: {
+      en: 'Has a doctor ever told you that you have any of these?',
+      hi: 'क्या किसी डॉक्टर ने कभी बताया है कि आपको इनमें से कुछ है?',
+      bn: 'কোনও ডাক্তার কখনও বলেছেন যে আপনার এগুলির কোনওটি আছে?',
+      mr: 'कोणत्या डॉक्टरांनी कधी सांगितले आहे की तुम्हाला यांपैकी काही आहे?',
+      ta: 'இவற்றில் ஏதேனும் உங்களுக்கு உள்ளது என்று மருத்துவர் எப்போதாவது சொன்னாரா?',
+      te: 'వీటిలో ఏదైనా మీకు ఉందని ఏ వైద్యుడైనా ఎప్పుడైనా చెప్పారా?',
+    },
+    options: CONDITION_OPTIONS,
+  },
+
+  {
+    key: 'past.surgery',
+    section: SECTION.past,
+    type: QUESTION_TYPE.text,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: true,
+    prompt: {
+      en: 'Have you had any operation? Which one, and when?',
+      hi: 'कोई ऑपरेशन हुआ है? कौन सा और कब?',
+      bn: 'কোনও অপারেশন হয়েছে? কোনটি, আর কখন?',
+      mr: 'कोणतेही ऑपरेशन झाले आहे? कोणते आणि कधी?',
+      ta: 'ஏதேனும் அறுவை சிகிச்சை நடந்ததா? எது, எப்போது?',
+      te: 'ఏదైనా ఆపరేషన్ జరిగిందా? ఏది, ఎప్పుడు?',
+    },
+  },
+
+  {
+    key: 'past.allergy',
+    section: SECTION.past,
+    type: QUESTION_TYPE.text,
+    framework: [FRAMEWORK.dashavidha, FRAMEWORK.modern],
+    required: false,
+    voice: true,
+    prompt: {
+      en: 'Is there any medicine or food that does not suit you?',
+      hi: 'कोई दवा या खाना है जो आपको सूट नहीं करता?',
+      bn: 'কোনও ওষুধ বা খাবার আছে যা আপনার সহ্য হয় না?',
+      mr: 'कोणते औषध किंवा अन्न तुम्हाला सहन होत नाही?',
+      ta: 'உங்களுக்கு ஒத்துக்கொள்ளாத மருந்து அல்லது உணவு ஏதேனும் உள்ளதா?',
+      te: 'మీకు సరిపడని మందు లేదా ఆహారం ఏదైనా ఉందా?',
+    },
+    help: {
+      en: 'Anything that gave you a rash, swelling, breathlessness or stomach upset.',
+      hi: 'जिससे चकत्ते, सूजन, सांस की तकलीफ या पेट खराब हुआ हो।',
+      bn: 'যা থেকে ফুসকুড়ি, ফোলা, শ্বাসকষ্ট বা পেট খারাপ হয়েছে।',
+      mr: 'ज्यामुळे पुरळ, सूज, श्वास घेण्यास त्रास किंवा पोट बिघडले असेल.',
+      ta: 'தடிப்பு, வீக்கம், மூச்சுத் திணறல் அல்லது வயிற்றுக் கோளாறு ஏற்படுத்தியது எதுவும்.',
+      te: 'దద్దుర్లు, వాపు, ఊపిరి ఇబ్బంది లేదా కడుపు నొప్పి కలిగించినది ఏదైనా.',
+    },
+  },
+
+  {
+    key: 'medication.current',
+    section: SECTION.medication,
+    type: QUESTION_TYPE.text,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: true,
+    prompt: {
+      en: 'Which medicines are you taking now?',
+      hi: 'आप अभी कौन सी दवाएँ ले रहे हैं?',
+      bn: 'আপনি এখন কোন কোন ওষুধ খাচ্ছেন?',
+      mr: 'तुम्ही आत्ता कोणती औषधे घेत आहात?',
+      ta: 'இப்போது எந்த மருந்துகளை எடுத்துக்கொள்கிறீர்கள்?',
+      te: 'ఇప్పుడు మీరు ఏ మందులు వేసుకుంటున్నారు?',
+    },
+    help: {
+      en: 'If you have brought the prescription, you can photograph it in the next step instead.',
+      hi: 'अगर पर्चा साथ लाए हैं तो अगले चरण में उसकी फोटो ले सकते हैं।',
+      bn: 'প্রেসক্রিপশন সঙ্গে থাকলে পরের ধাপে তার ছবি তুলতে পারেন।',
+      mr: 'चिठ्ठी सोबत असेल तर पुढच्या टप्प्यात त्याचा फोटो घेऊ शकता.',
+      ta: 'மருந்துச் சீட்டு கொண்டு வந்திருந்தால் அடுத்த படியில் புகைப்படம் எடுக்கலாம்.',
+      te: 'ప్రిస్క్రిప్షన్ తెచ్చినట్లయితే తరువాతి దశలో ఫోటో తీయవచ్చు.',
+    },
+  },
+
+  {
+    key: 'medication.ayush',
+    section: SECTION.medication,
+    type: QUESTION_TYPE.single,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: false,
+    prompt: {
+      en: 'Are you taking any Ayurveda, Siddha, Unani or Homeopathy medicine now?',
+      hi: 'क्या आप अभी आयुर्वेद, सिद्ध, यूनानी या होम्योपैथी की दवा ले रहे हैं?',
+      bn: 'আপনি এখন আয়ুর্বেদ, সিদ্ধ, ইউনানি বা হোমিওপ্যাথি ওষুধ খাচ্ছেন?',
+      mr: 'तुम्ही आत्ता आयुर्वेद, सिद्ध, युनानी किंवा होमिओपॅथी औषध घेत आहात?',
+      ta: 'இப்போது ஆயுர்வேதம், சித்தா, யுனானி அல்லது ஹோமியோபதி மருந்து எடுக்கிறீர்களா?',
+      te: 'ఇప్పుడు ఆయుర్వేదం, సిద్ధ, యునానీ లేదా హోమియోపతి మందు వేసుకుంటున్నారా?',
+    },
+    options: [
+      {
+        value: 'yes',
+        label: { en: 'Yes', hi: 'हाँ', bn: 'হ্যাঁ', mr: 'होय', ta: 'ஆம்', te: 'అవును' },
+      },
+      {
+        value: 'no',
+        label: { en: 'No', hi: 'नहीं', bn: 'না', mr: 'नाही', ta: 'இல்லை', te: 'లేదు' },
+      },
+    ],
+  },
+
+  {
+    key: 'medication.adherence',
+    section: SECTION.medication,
+    type: QUESTION_TYPE.single,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: false,
+    visibleWhen: { answered: { key: 'medication.ayush', oneOf: ['yes'] } },
+    prompt: {
+      en: 'Are you able to take your medicines regularly?',
+      hi: 'क्या आप दवाएँ नियमित रूप से ले पाते हैं?',
+      bn: 'আপনি কি নিয়মিত ওষুধ খেতে পারেন?',
+      mr: 'तुम्ही औषधे नियमितपणे घेऊ शकता?',
+      ta: 'மருந்துகளை தவறாமல் எடுக்க முடிகிறதா?',
+      te: 'మందులను క్రమం తప్పకుండా వేసుకోగలుగుతున్నారా?',
+    },
+    options: [
+      {
+        value: 'regular',
+        label: {
+          en: 'Yes, regularly',
+          hi: 'हाँ, नियमित',
+          bn: 'হ্যাঁ, নিয়মিত',
+          mr: 'होय, नियमित',
+          ta: 'ஆம், தவறாமல்',
+          te: 'అవును, క్రమంగా',
+        },
+      },
+      {
+        value: 'sometimes_miss',
+        label: {
+          en: 'I miss some doses',
+          hi: 'कभी-कभी छूट जाती है',
+          bn: 'মাঝে মাঝে বাদ পড়ে',
+          mr: 'कधीकधी चुकते',
+          ta: 'சில நேரம் தவறிவிடும்',
+          te: 'అప్పుడప్పుడు మిస్ అవుతుంది',
+        },
+      },
+      {
+        value: 'stopped',
+        label: {
+          en: 'I have stopped',
+          hi: 'मैंने बंद कर दी है',
+          bn: 'আমি বন্ধ করে দিয়েছি',
+          mr: 'मी बंद केले आहे',
+          ta: 'நிறுத்திவிட்டேன்',
+          te: 'ఆపేశాను',
+        },
+      },
+    ],
+  },
+
+  {
+    key: 'family.conditions',
+    section: SECTION.family,
+    type: QUESTION_TYPE.multi,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: false,
+    prompt: {
+      en: 'Does anyone in your family have any of these?',
+      hi: 'आपके परिवार में किसी को इनमें से कुछ है?',
+      bn: 'আপনার পরিবারে কারও এগুলির কোনওটি আছে?',
+      mr: 'तुमच्या कुटुंबात कोणाला यांपैकी काही आहे?',
+      ta: 'உங்கள் குடும்பத்தில் யாருக்கும் இவற்றில் ஏதேனும் உள்ளதா?',
+      te: 'మీ కుటుంబంలో ఎవరికైనా వీటిలో ఏదైనా ఉందా?',
+    },
+    options: CONDITION_OPTIONS,
+  },
+
+  {
+    key: 'family.similar',
+    section: SECTION.family,
+    type: QUESTION_TYPE.text,
+    framework: [FRAMEWORK.modern],
+    required: false,
+    voice: true,
+    prompt: {
+      en: 'Does anyone at home have the same problem as you?',
+      hi: 'घर में किसी और को भी यही तकलीफ है?',
+      bn: 'বাড়িতে আর কারও একই সমস্যা আছে?',
+      mr: 'घरात दुसऱ्या कोणाला हीच तक्रार आहे?',
+      ta: 'வீட்டில் வேறு யாருக்கும் இதே பிரச்சினை உள்ளதா?',
+      te: 'ఇంట్లో మరెవరికైనా ఇదే సమస్య ఉందా?',
+    },
+  },
+]

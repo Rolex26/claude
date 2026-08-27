@@ -1,0 +1,63 @@
+# Everything that must not enter a build context.
+#
+# Two of these entries are security controls rather than size optimisations, and
+# they are the reason this file exists at all:
+#
+#   .env*        A real secret copied into a layer is in the image forever, and
+#                `docker history` will show it. Compose passes the environment at
+#                RUNTIME instead — see docker-compose.yml. .env.example is safe
+#                (it holds only documented placeholders) but there is no reason a
+#                build needs it either.
+#   uploads/     Local scratch that can contain a scanned prescription. PHI must
+#                never be baked into an image that gets pushed to a registry.
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Local PHI scratch
+uploads
+tmp
+
+# Dependencies and build output — reinstalled and rebuilt inside the image. A
+# host node_modules is also frequently the wrong platform (Windows/macOS binaries
+# in a Linux image), which fails in confusing ways rather than obvious ones.
+node_modules
+.next
+out
+build
+.pnpm-store
+
+# VCS and CI
+.git
+.github
+.gitignore
+
+# Test output
+coverage
+test-results
+playwright-report
+blob-report
+playwright/.cache
+
+# Editor and OS
+.vscode
+.idea
+.DS_Store
+*.swp
+
+# Agent scratch
+.claude
+AGENTS.md
+CLAUDE.md
+
+# Docs and infra that the image never reads
+README.md
+docker-compose.yml
+Dockerfile
+Dockerfile.worker
+.dockerignore
+
+# TS incremental cache — stale on a fresh image and only causes confusion
+*.tsbuildinfo

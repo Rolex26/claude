@@ -1,0 +1,282 @@
+{
+  "$comment": [
+    "Hand-curated NAMASTE seed terminology.",
+    "",
+    "WHY THIS FILE EXISTS AT ALL",
+    "NAMASTE (namaste.ayush.gov.in) publishes its Ayurveda, Siddha and Unani",
+    "morbidity codes as a browsable portal. There is no public bulk download and no",
+    "official machine-readable mapping file. So there is nothing to fetch, and any",
+    "code in this repository that assumed a NAMASTE API existed would be fiction.",
+    "",
+    "This file is therefore a SEED: a small set of common outpatient terms, curated",
+    "by hand, enough to demonstrate the workflow and to give a doctor something to",
+    "accept or reject. It is not the terminology. An operator who needs the real",
+    "thing exports it from their own licensed copy and points CODES_CSV_PATH at it.",
+    "",
+    "WHAT IS DELIBERATELY MISSING",
+    "Every `mappedTo` array is empty. India's NAMASTE-to-ICD-11 TM2 mapping is not",
+    "published in a form we can verify, and a mapping inferred from a term's English",
+    "gloss would be precisely the confident-and-wrong output this project refuses to",
+    "produce. A doctor's console showing 'no candidate mapping' is telling the truth;",
+    "one showing a guessed TM2 code is not. The CSV path carries mappings when an",
+    "operator supplies them.",
+    "",
+    "RULES for anything added here",
+    "  - `display` is the term as the terminology publishes it, transliterated.",
+    "    It is not a diagnosis of anybody; it is a label in a code list.",
+    "  - `synonyms` exist for SEARCH only. They are never shown to a patient, and an",
+    "    English gloss in this array is a search aid, not a claim of equivalence.",
+    "  - Never add a `mappedTo` entry without a verifiable source. An empty array is",
+    "    a better answer than a plausible one."
+  ],
+
+  "$verification": {
+    "codesVerified": false,
+    "codesNote": "[CHECK] Codes were transcribed by hand from the browsable portal and NONE has been checked against an official export. The doctor's console shows an 'unverified terminology' badge while this is false, and a suggestion from this seed is never presented as authoritative.",
+    "mappingsVerified": false,
+    "mappingsNote": "No ICD-11 mapping ships in this file. See the comment above.",
+    "curatedOn": "2026-08-24",
+    "termCount": 34
+  },
+
+  "terms": [
+    {
+      "code": "AAE-16",
+      "display": "Amlapitta",
+      "tradition": "Ayurveda",
+      "synonyms": ["amlapitta", "अम्लपित्त", "hyperacidity", "acid dyspepsia", "sour belching", "heartburn", "acidity"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-3",
+      "display": "Agnimandya",
+      "tradition": "Ayurveda",
+      "synonyms": ["agnimandya", "अग्निमांद्य", "poor digestion", "weak digestion", "indigestion"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-8",
+      "display": "Aruchi",
+      "tradition": "Ayurveda",
+      "synonyms": ["aruchi", "अरुचि", "loss of appetite", "anorexia", "no appetite", "distaste for food"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-24",
+      "display": "Vibandha",
+      "tradition": "Ayurveda",
+      "synonyms": ["vibandha", "विबन्ध", "constipation", "hard stool", "not passing stool"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-11",
+      "display": "Atisara",
+      "tradition": "Ayurveda",
+      "synonyms": ["atisara", "अतिसार", "diarrhoea", "diarrhea", "loose motions", "loose stool"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-13",
+      "display": "Grahani",
+      "tradition": "Ayurveda",
+      "synonyms": ["grahani", "ग्रहणी", "malabsorption", "irritable bowel", "alternating stool", "sprue"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-20",
+      "display": "Chhardi",
+      "tradition": "Ayurveda",
+      "synonyms": ["chhardi", "छर्दि", "vomiting", "emesis", "throwing up"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-31",
+      "display": "Arsha",
+      "tradition": "Ayurveda",
+      "synonyms": ["arsha", "अर्श", "haemorrhoids", "hemorrhoids", "piles", "bleeding per rectum"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-35",
+      "display": "Kamala",
+      "tradition": "Ayurveda",
+      "synonyms": ["kamala", "कामला", "jaundice", "yellow eyes", "yellow urine", "icterus"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-41",
+      "display": "Udara",
+      "tradition": "Ayurveda",
+      "synonyms": ["udara", "उदर", "abdominal distension", "ascites", "swollen abdomen"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAE-45",
+      "display": "Krimi",
+      "tradition": "Ayurveda",
+      "synonyms": ["krimi", "कृमि", "worms", "helminthiasis", "intestinal worms"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAB-1",
+      "display": "Jwara",
+      "tradition": "Ayurveda",
+      "synonyms": ["jwara", "ज्वर", "fever", "pyrexia", "temperature", "bukhar"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAC-4",
+      "display": "Kasa",
+      "tradition": "Ayurveda",
+      "synonyms": ["kasa", "कास", "cough", "khansi", "dry cough", "productive cough"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAC-9",
+      "display": "Shwasa",
+      "tradition": "Ayurveda",
+      "synonyms": ["shwasa", "श्वास", "breathlessness", "dyspnoea", "dyspnea", "shortness of breath"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAC-9.2",
+      "display": "Tamaka Shwasa",
+      "tradition": "Ayurveda",
+      "synonyms": ["tamaka shwasa", "तमक श्वास", "asthma", "wheezing", "episodic breathlessness"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAC-1",
+      "display": "Pratishyaya",
+      "tradition": "Ayurveda",
+      "synonyms": ["pratishyaya", "प्रतिश्याय", "coryza", "running nose", "cold", "rhinitis", "sneezing"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAF-2",
+      "display": "Sandhivata",
+      "tradition": "Ayurveda",
+      "synonyms": ["sandhivata", "सन्धिवात", "joint pain", "osteoarthritis", "knee pain", "stiff joints"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAF-7",
+      "display": "Amavata",
+      "tradition": "Ayurveda",
+      "synonyms": ["amavata", "आमवात", "migratory joint pain", "morning stiffness", "swollen joints"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAF-11",
+      "display": "Gridhrasi",
+      "tradition": "Ayurveda",
+      "synonyms": ["gridhrasi", "गृध्रसी", "sciatica", "pain radiating down the leg", "low back pain with leg pain"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAF-14",
+      "display": "Katishula",
+      "tradition": "Ayurveda",
+      "synonyms": ["katishula", "कटिशूल", "low back pain", "lumbar pain", "backache"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAF-19",
+      "display": "Vatarakta",
+      "tradition": "Ayurveda",
+      "synonyms": ["vatarakta", "वातरक्त", "gout", "painful red joint", "big toe pain"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAF-23",
+      "display": "Pakshaghata",
+      "tradition": "Ayurveda",
+      "synonyms": ["pakshaghata", "पक्षाघात", "hemiplegia", "one-sided weakness", "paralysis"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAG-2",
+      "display": "Ardhavabhedaka",
+      "tradition": "Ayurveda",
+      "synonyms": ["ardhavabhedaka", "अर्धावभेदक", "migraine", "half-sided headache", "one-sided headache"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAG-1",
+      "display": "Shirahshula",
+      "tradition": "Ayurveda",
+      "synonyms": ["shirahshula", "शिरःशूल", "headache", "sir dard", "head pain"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAG-9",
+      "display": "Anidra",
+      "tradition": "Ayurveda",
+      "synonyms": ["anidra", "अनिद्रा", "insomnia", "cannot sleep", "disturbed sleep", "sleeplessness"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAG-14",
+      "display": "Apasmara",
+      "tradition": "Ayurveda",
+      "synonyms": ["apasmara", "अपस्मार", "seizure", "fits", "convulsion", "epilepsy"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAH-6",
+      "display": "Prameha",
+      "tradition": "Ayurveda",
+      "synonyms": ["prameha", "प्रमेह", "excessive urination", "polyuria", "frequent urination with thirst"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAH-6.1",
+      "display": "Madhumeha",
+      "tradition": "Ayurveda",
+      "synonyms": ["madhumeha", "मधुमेह", "diabetes", "sugar", "raised blood sugar"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAH-2",
+      "display": "Sthaulya",
+      "tradition": "Ayurveda",
+      "synonyms": ["sthaulya", "स्थौल्य", "obesity", "overweight", "weight gain"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAH-11",
+      "display": "Pandu",
+      "tradition": "Ayurveda",
+      "synonyms": ["pandu", "पाण्डु", "anaemia", "anemia", "pallor", "weakness with pale skin"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAI-3",
+      "display": "Mutrakrichra",
+      "tradition": "Ayurveda",
+      "synonyms": ["mutrakrichra", "मूत्रकृच्छ्र", "dysuria", "burning urination", "painful urination"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAI-8",
+      "display": "Ashmari",
+      "tradition": "Ayurveda",
+      "synonyms": ["ashmari", "अश्मरी", "urinary stone", "renal calculus", "kidney stone", "colicky flank pain"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAJ-4",
+      "display": "Vicharchika",
+      "tradition": "Ayurveda",
+      "synonyms": ["vicharchika", "विचर्चिका", "eczema", "itchy rash", "oozing skin lesion", "dermatitis"],
+      "mappedTo": []
+    },
+    {
+      "code": "AAJ-9",
+      "display": "Switra",
+      "tradition": "Ayurveda",
+      "synonyms": ["switra", "श्वित्र", "vitiligo", "white patches", "depigmented patch", "leucoderma"],
+      "mappedTo": []
+    }
+  ]
+}

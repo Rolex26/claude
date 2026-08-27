@@ -1,0 +1,81 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files.
+# .env.example is committed ON PURPOSE and must stay committed: it is the
+# documented contract that src/lib/env.ts validates against, and a clone with no
+# example is a clone nobody can boot. It contains NO real secrets — every value
+# is a placeholder or a safe local default.
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# Local uploads and scratch storage. PHI must never reach the repo — this is a
+# backstop, not the control. The real control is that uploads go to MinIO/S3.
+/uploads
+/tmp
+
+# Playwright
+/test-results
+/playwright-report
+/blob-report
+/playwright/.cache
+
+# Local model weights and OCR training data pulled at runtime (tesseract.js
+# caches language files next to the process). Large, and reproducible.
+/.tesseract
+*.traineddata
+
+# Speech-to-text weights fetched by `pnpm fetch:whisper-model` and bind-mounted
+# into the `whisper` service. ggml-base.en.bin alone is ~148 MB, byte-identical
+# for everyone, and verified by SHA-256 at download time — so committing it would
+# cost every clone forever and buy nothing. The `.part` covers an interrupted
+# download. `!` on the README because the directory needs an explanation for
+# anyone who finds it empty.
+/models/*
+!/models/README.md
+
+# The development stand-in stores (src/lib/dev-store/). A real PostgreSQL data
+# directory written by PGlite — tens of megabytes, machine-specific, and capable
+# of holding whatever was typed into a local kiosk. Never commit it. Delete the
+# directory to start from an empty database.
+/.medikiosk-dev-store
+
+# Throwaway verification scripts. Kept out of the tree so nobody mistakes a probe
+# for a test; the things worth keeping live in tests/.
+/.scratch

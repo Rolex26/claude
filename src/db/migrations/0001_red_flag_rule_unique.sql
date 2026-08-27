@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "mk_red_flags_rule_idx" ON "mk_red_flags" USING btree ("intake_id","rule_id");

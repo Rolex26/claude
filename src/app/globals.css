@@ -1,0 +1,679 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   MediKiosk — "Six A.M. Monsoon OPD"
+
+   Three tiers, and the tier boundary is enforced by Tailwind itself:
+
+     TIER 1  primitives   plain custom properties on :root.  Deliberately NOT
+                          in @theme, so Tailwind generates NO utility for them.
+                          There is no `bg-mk-marigold` class to type. That is
+                          the mechanism, not a convention: markup physically
+                          cannot reach a raw colour.
+     TIER 2  semantic     role names (--background, --urgency, --border ...)
+                          re-mapped per surface, exposed through @theme inline
+                          so `bg-background` compiles to var(--background) and
+                          a descendant selector can retarget it.
+     TIER 3  component    --btn-*, --chip-*, --field-* built from tier 2 only.
+
+   TWO SURFACES, ONE SCALE
+     :root                      → KIOSK. Light on bone. This is the default
+                                  because the kiosk is the product, and because
+                                  a default that fails is worse than one that is
+                                  merely unused. Dark mode is worse for ageing
+                                  eyes, so the kiosk has no dark variant at all.
+     [data-surface="pitch"]      → PITCH SITE. Dark on wet slate. Route-scoped,
+                                  never user-toggled.
+
+   Every colour is OKLCH. Three primitives (drape-deep, marigold, marigold-ink)
+   sit outside the sRGB gamut, so what actually renders — and therefore the real
+   contrast ratio — depends on the browser's gamut mapping. The ratios quoted
+   below are measured against culori's clampChroma(…, 'oklch') mapping, which is
+   the conservative sRGB floor; on a P3 kiosk panel no clipping happens and every
+   ratio is equal or better. tests/unit/contrast.test.ts is the gate.
+   [CHECK] clampChroma approximates CSS Color 4 gamut mapping. Browsers may land
+   a fraction differently. Verified against a real panel in Phase 6, not before.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── TIER 1 · PRIMITIVES ───────────────────────────────────────────────────
+     Eleven measured values. Do not add a twelfth without measuring it into
+     src/lib/design/tokens.ts first — an unmeasured colour is an unkept promise. */
+
+  /* Ground and structure */
+  --mk-slate-deep: oklch(24% 0.035 250); /* #12202f  pitch ground */
+  --mk-slate-mid: oklch(38% 0.04 250); /* #324457  pitch raised surface */
+  --mk-bone: oklch(97% 0.008 90); /* #f7f5ef  kiosk ground */
+  --mk-ink: oklch(22% 0.02 250); /* #141b24  kiosk text */
+
+  /* The green. A material and a boundary — never a text colour anywhere. */
+  --mk-drape-green: oklch(58% 0.095 175); /* #2b8c77  3.74 on bone, 4.03 on slate-deep */
+  --mk-drape-deep: oklch(42% 0.08 175); /* #005b4b  7.44 on bone — text-safe */
+
+  /* The only warm colour in the system. Reserved for clinical urgency.
+     It is exposed to markup as --color-urgency ONLY; there is no
+     `bg-marigold` utility, so nothing decorative can become marigold. */
+  --mk-marigold: oklch(76% 0.17 72); /* #ef9d00  fill only on kiosk (2.03 on bone) */
+  --mk-marigold-ink: oklch(44% 0.135 66); /* #764500  7.31 on bone — KIOSK ONLY (2.06 on slate) */
+
+  /* Error. Distinct in hue from urgency: urgency means "see this patient
+     sooner", error means "this form is wrong". Never the same colour. */
+  --mk-danger-ink: oklch(46% 0.17 25); /* #a21921  7.15 on bone */
+
+  /* Pitch foregrounds */
+  --mk-fg-on-slate: oklch(94% 0.012 250); /* #e5ecf3  13.79 on slate-deep, 8.38 on slate-mid */
+  --mk-fg-muted-slate: oklch(72% 0.012 250); /* #9fa5ac  6.63 on slate-deep — AA only, and
+                                                  ILLEGAL on slate-mid (4.03). Deep ground only. */
+
+  /* ── TIER 2 · SEMANTIC — KIOSK (light on bone) ─────────────────────────────
+     Every text pair below is >= 7:1. There is no grey mud on the kiosk: what
+     would elsewhere be a washed-out "muted" is drape-deep at 7.44, because a
+     patient reading this is 62, standing up, and the window is behind them. */
+
+  --background: var(--mk-bone);
+  --foreground: var(--mk-ink); /* 15.86 */
+
+  /* Cards are the same bone as the ground, separated by a green hairline rather
+     than by a tint. A second off-white would be an unmeasured colour, and a
+     drop shadow alone disappears under OPD ceiling light. */
+  --card: var(--mk-bone);
+  --card-foreground: var(--mk-ink); /* 15.86 */
+  --popover: var(--mk-bone);
+  --popover-foreground: var(--mk-ink); /* 15.86 */
+
+  --primary: var(--mk-drape-deep);
+  --primary-foreground: var(--mk-bone); /* 7.44 */
+  --secondary: var(--mk-bone);
+  --secondary-foreground: var(--mk-drape-deep); /* 7.44 */
+
+  /* "muted" here means quieter in hierarchy, not quieter in contrast. */
+  --muted: var(--mk-bone);
+  --muted-foreground: var(--mk-drape-deep); /* 7.44 */
+  --accent: var(--mk-bone);
+  --accent-foreground: var(--mk-drape-deep); /* 7.44 */
+
+  --destructive: var(--mk-danger-ink);
+  --destructive-foreground: var(--mk-bone); /* 7.146 */
+
+  --border: var(--mk-drape-green); /* 3.74 — non-text only, and that is all it is */
+  --input: var(--mk-drape-green); /* 3.74 */
+  --ring: var(--mk-drape-deep); /* 7.44 against bone, so the focus ring is
+                                              never the thing that fails */
+
+  /* Clinical urgency. Fill + label + boundary, kept together so they cannot be
+     mixed wrongly. --urgency-foreground is ink (7.83), NOT marigold-ink:
+     marigold-ink on marigold measures 3.61 and fails as text. */
+  --urgency: var(--mk-marigold);
+  --urgency-foreground: var(--mk-ink); /* 7.83 */
+  --urgency-border: var(--mk-marigold-ink); /* 7.31 vs bone — boundary, not text */
+  --urgency-text: var(--mk-marigold-ink); /* 7.31 — urgency wording on the bone ground */
+
+  /* 3D. Non-text by definition, so the green may finally be itself. */
+  --material-drape: var(--mk-drape-green);
+  --material-drape-deep: var(--mk-drape-deep);
+  --fog: var(--mk-bone);
+
+  /* Doctor-side charts. Every one is >= 7:1 on bone, so a legend label printed
+     in its own series colour is still readable. */
+  --chart-1: var(--mk-drape-deep); /* 7.44 */
+  --chart-2: var(--mk-marigold-ink); /* 7.31 */
+  --chart-3: var(--mk-danger-ink); /* 7.15 */
+  --chart-4: var(--mk-slate-mid); /* 9.15 */
+  --chart-5: var(--mk-ink); /* 15.86 */
+
+  --sidebar: var(--mk-bone);
+  --sidebar-foreground: var(--mk-ink);
+  --sidebar-primary: var(--mk-drape-deep);
+  --sidebar-primary-foreground: var(--mk-bone);
+  --sidebar-accent: var(--mk-bone);
+  --sidebar-accent-foreground: var(--mk-drape-deep);
+  --sidebar-border: var(--mk-drape-green);
+  --sidebar-ring: var(--mk-drape-deep);
+
+  /* Generous, because these are 96px touch targets, not 32px buttons.
+     Not pill — a pill on a clinical form reads as consumer app. */
+  --radius: 0.875rem; /* 14px */
+}
+
+/* ── TIER 2 · SEMANTIC — PITCH SITE (dark on wet slate) ──────────────────────
+   The `dark` class rides along so shadcn's own `dark:` variants agree with the
+   surface. Because body carries bg-background from outside this scope, the pitch
+   wrapper must itself set min-h-dvh bg-background text-foreground. */
+[data-surface="pitch"] {
+  --background: var(--mk-slate-deep);
+  --foreground: var(--mk-fg-on-slate); /* 13.79 */
+
+  --card: var(--mk-slate-mid);
+  --card-foreground: var(--mk-fg-on-slate); /* 8.38 — measured, not in §5's table */
+  --popover: var(--mk-slate-mid);
+  --popover-foreground: var(--mk-fg-on-slate); /* 8.38 */
+
+  --primary: var(--mk-fg-on-slate);
+  --primary-foreground: var(--mk-slate-deep); /* 13.79 */
+  --secondary: var(--mk-slate-mid);
+  --secondary-foreground: var(--mk-fg-on-slate); /* 8.38 */
+
+  /* Muted resolves against the DEEP ground only (6.63, AA). On slate-mid it is
+     4.03 and fails, so no muted text inside a pitch card: promote it to
+     --card-foreground instead. Captions on the pitch are the one place in this
+     project where AA rather than AAA is acceptable — no patient reads them. */
+  --muted: var(--mk-slate-mid);
+  --muted-foreground: var(--mk-fg-muted-slate); /* 6.63 on --background */
+  --accent: var(--mk-slate-mid);
+  --accent-foreground: var(--mk-fg-on-slate); /* 8.38 */
+
+  /* danger-ink is tuned for bone and dies as text on slate (2.11), so the pitch
+     borrows urgency's treatment: a light label on a saturated fill. The label is
+     bone (7.15) rather than fg-on-slate (6.54) — same apparent colour at a
+     glance, but it clears AAA instead of only AA, and it costs nothing. */
+  --destructive: var(--mk-danger-ink);
+  --destructive-foreground: var(--mk-bone); /* 7.15 */
+
+  --border: var(--mk-drape-green); /* 4.03 on slate-deep — non-text, fine.
+                                              NEVER on slate-mid: 2.45, fails. */
+  --input: var(--mk-drape-green); /* 4.03 */
+  --ring: var(--mk-fg-on-slate); /* 13.79 */
+
+  /* Marigold is text-safe on the deep ground (7.44) but only 4.52 on slate-mid,
+     which is too thin for something that means urgency. So on the pitch,
+     urgency is always a fill with slate-deep text. */
+  --urgency: var(--mk-marigold);
+  --urgency-foreground: var(--mk-slate-deep); /* 7.44 */
+  --urgency-border: var(--mk-marigold); /* 7.44 vs slate-deep */
+  --urgency-text: var(--mk-marigold); /* 7.44 on --background only */
+
+  --material-drape: var(--mk-drape-green);
+  --material-drape-deep: var(--mk-drape-deep);
+  --fog: var(--mk-slate-deep);
+
+  --chart-1: var(--mk-drape-green);
+  --chart-2: var(--mk-marigold);
+  --chart-3: var(--mk-fg-on-slate);
+  --chart-4: var(--mk-fg-muted-slate);
+  --chart-5: var(--mk-bone); /* 15.07 */
+
+  --sidebar: var(--mk-slate-deep);
+  --sidebar-foreground: var(--mk-fg-on-slate);
+  --sidebar-primary: var(--mk-fg-on-slate);
+  --sidebar-primary-foreground: var(--mk-slate-deep);
+  --sidebar-accent: var(--mk-slate-mid);
+  --sidebar-accent-foreground: var(--mk-fg-on-slate);
+  --sidebar-border: var(--mk-drape-green);
+  --sidebar-ring: var(--mk-fg-on-slate);
+
+  /* Tighter on a laptop than on a 1080×1920 kiosk panel. */
+  --radius: 0.625rem; /* 10px */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   @theme inline — surface-dependent tokens.
+   `inline` is what makes the re-mapping above work: the generated utility emits
+   var(--background) rather than baking in bone, so [data-surface="pitch"]
+   retargets it at runtime with no second stylesheet and no class swap.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@theme inline {
+  /* ── Type families ────────────────────────────────────────────────────────
+     Anek carries a width axis, which is the only honest way to fit a Devanagari
+     question and its English translation into the same fixed kiosk column
+     without shrinking the type. Script-specific families are appended rather
+     than swapped, so a Bengali name inside an English sentence still renders.
+     Every var here is defined by next/font in src/app/layout.tsx; if one is
+     missing the whole font-family declaration is invalid, so they are wired
+     together in one commit or not at all. */
+  --font-sans:
+    var(--font-plex-latin), var(--font-plex-deva), var(--font-noto-beng),
+    var(--font-noto-taml), var(--font-noto-telu), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-heading:
+    var(--font-anek-latin), var(--font-anek-deva), var(--font-noto-beng),
+    var(--font-noto-taml), var(--font-noto-telu), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* ── Semantic colours ─────────────────────────────────────────────────────
+     Note what is absent: no --color-marigold, no --color-drape-green, no
+     --color-bone. The primitives have no utilities. A component that wants the
+     warm colour must ask for `urgency`, which is a claim about the clinic, not
+     about the picture. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-urgency: var(--urgency);
+  --color-urgency-foreground: var(--urgency-foreground);
+  --color-urgency-border: var(--urgency-border);
+  --color-urgency-text: var(--urgency-text);
+
+  --color-material-drape: var(--material-drape);
+  --color-material-drape-deep: var(--material-drape-deep);
+  --color-fog: var(--fog);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radius scale tracks --radius, so the kiosk is rounder than the pitch from
+     one variable. Kept as shadcn generated it. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   @theme — surface-independent scales. Plain (not inline): these never change
+   between kiosk and pitch, so there is nothing to re-map.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@theme {
+  /* ── KIOSK TYPE SCALE ─────────────────────────────────────────────────────
+     Sized for a 1080×1920 portrait panel read standing, at roughly 60–70 cm, by
+     someone who left their reading glasses at home. Body is 24px, not 16px:
+     16px on a kiosk is a design decision made while sitting down.
+
+     Ratio is 1.2 through the reading sizes and opens up above, because on a
+     kiosk the question must dominate its own answers, not merely exceed them.
+     Values are rem so browser zoom and the kiosk's own scale factor still work;
+     px is what they resolve to at the default 16px root.
+
+       token           rem      px    line-height   tracking   role
+       ─────────────────────────────────────────────────────────────────────────
+       meta            1.25     20    28  (1.40)     0         "Step 3 of 9", time
+       body            1.5      24    36  (1.50)     0         answers, consent text
+       lead            1.875    30    42  (1.40)    -0.005em   the line under a question
+       option          2.125    34    44  (1.29)    -0.01em    tappable answer labels
+       question        2.75     44    54  (1.23)    -0.015em   the question itself
+       title           3.5      56    62  (1.11)    -0.02em    screen title
+       display         4.75     76    80  (1.05)    -0.03em    queue token number
+
+     20px is the floor. There is no smaller kiosk token, so there is nothing to
+     reach for when a string does not fit — the string gets shorter instead. */
+  --text-kiosk-meta: 1.25rem;
+  --text-kiosk-meta--line-height: 1.75rem;
+  --text-kiosk-meta--letter-spacing: 0em;
+  --text-kiosk-meta--font-weight: 500;
+
+  --text-kiosk-body: 1.5rem;
+  --text-kiosk-body--line-height: 2.25rem;
+  --text-kiosk-body--letter-spacing: 0em;
+  --text-kiosk-body--font-weight: 400;
+
+  --text-kiosk-lead: 1.875rem;
+  --text-kiosk-lead--line-height: 2.625rem;
+  --text-kiosk-lead--letter-spacing: -0.005em;
+  --text-kiosk-lead--font-weight: 400;
+
+  --text-kiosk-option: 2.125rem;
+  --text-kiosk-option--line-height: 2.75rem;
+  --text-kiosk-option--letter-spacing: -0.01em;
+  --text-kiosk-option--font-weight: 500;
+
+  --text-kiosk-question: 2.75rem;
+  --text-kiosk-question--line-height: 3.375rem;
+  --text-kiosk-question--letter-spacing: -0.015em;
+  --text-kiosk-question--font-weight: 600;
+
+  --text-kiosk-title: 3.5rem;
+  --text-kiosk-title--line-height: 3.875rem;
+  --text-kiosk-title--letter-spacing: -0.02em;
+  --text-kiosk-title--font-weight: 600;
+
+  --text-kiosk-display: 4.75rem;
+  --text-kiosk-display--line-height: 5rem;
+  --text-kiosk-display--letter-spacing: -0.03em;
+  --text-kiosk-display--font-weight: 700;
+
+  /* ── PITCH TYPE SCALE ─────────────────────────────────────────────────────
+     A laptop or a projector, read sitting down. Smaller, and it may use a
+     genuinely small caption size because no patient will ever read it. */
+  --text-pitch-caption: 0.875rem; /* 14px */
+  --text-pitch-caption--line-height: 1.375rem;
+  --text-pitch-caption--letter-spacing: 0.01em;
+  --text-pitch-caption--font-weight: 500;
+
+  --text-pitch-body: 1.125rem; /* 18px */
+  --text-pitch-body--line-height: 1.75rem;
+  --text-pitch-body--letter-spacing: 0em;
+  --text-pitch-body--font-weight: 400;
+
+  --text-pitch-lead: 1.5rem; /* 24px */
+  --text-pitch-lead--line-height: 2.125rem;
+  --text-pitch-lead--letter-spacing: -0.005em;
+  --text-pitch-lead--font-weight: 400;
+
+  --text-pitch-h3: 2rem; /* 32px */
+  --text-pitch-h3--line-height: 2.5rem;
+  --text-pitch-h3--letter-spacing: -0.015em;
+  --text-pitch-h3--font-weight: 600;
+
+  --text-pitch-h2: 3rem; /* 48px */
+  --text-pitch-h2--line-height: 3.375rem;
+  --text-pitch-h2--letter-spacing: -0.02em;
+  --text-pitch-h2--font-weight: 600;
+
+  --text-pitch-h1: 4.5rem; /* 72px */
+  --text-pitch-h1--line-height: 4.75rem;
+  --text-pitch-h1--letter-spacing: -0.03em;
+  --text-pitch-h1--font-weight: 700;
+
+  /* ── TOUCH TARGETS ───────────────────────────────────────────────────────
+     WCAG 2.2 AA (2.5.8) asks 24px and AAA (2.5.5) asks 44px. Neither was
+     written for a wet fingertip on a public panel, so the kiosk floor is 88px
+     and a primary answer button is 120px tall. [CHECK] 88 is a judgement from
+     the 44px AAA figure doubled for standing use, not a figure from the spec. */
+  --spacing-touch-min: 5.5rem; /* 88px  — absolute floor, any tappable thing */
+  --spacing-touch: 7rem; /* 112px — standard kiosk control */
+  --spacing-touch-lg: 7.5rem; /* 120px — primary answer button */
+
+  /* Kiosk gutters. Wide, because the panel is portrait and the edges of a
+     recessed enclosure are hard to reach. */
+  --spacing-gutter: 3rem; /* 48px */
+  --spacing-gutter-lg: 4.5rem; /* 72px */
+
+  /* ── ELEVATION ───────────────────────────────────────────────────────────
+     Low, wide and cool — light through wet glass, not a drop shadow. Never the
+     only signal that something is a surface; a border does that job. */
+  --shadow-drape-sm: 0 1px 2px -1px oklch(24% 0.035 250 / 0.12),
+    0 2px 8px -2px oklch(24% 0.035 250 / 0.08);
+  --shadow-drape: 0 2px 4px -2px oklch(24% 0.035 250 / 0.14),
+    0 8px 24px -6px oklch(24% 0.035 250 / 0.1);
+  --shadow-drape-lg: 0 4px 8px -4px oklch(24% 0.035 250 / 0.16),
+    0 20px 48px -12px oklch(24% 0.035 250 / 0.12);
+
+  /* ── MOTION ──────────────────────────────────────────────────────────────
+     Monsoon easing: things settle, they do not bounce. No overshoot anywhere in
+     a clinical interface — an element that springs past its position reads as a
+     glitch to someone who has never used a touchscreen. */
+  --ease-drape: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-drape-in: cubic-bezier(0.55, 0.06, 0.68, 0.19);
+  --animate-duration-quick: 140ms;
+  --animate-duration-settle: 260ms;
+  --animate-duration-scene: 520ms;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   TIER 3 · COMPONENT TOKENS
+   Built from tier 2 only. A component token never names a primitive, so a
+   surface change cannot leak past this line.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --field-border-width: 2px; /* 1px hairlines vanish under OPD ceiling light */
+  --field-border-width-focus: 3px;
+  --focus-ring-width: 3px;
+  --focus-ring-offset: 3px;
+
+  /* A typed answer sits on card, not on background: a field flush with the page
+     has no edge under glare, and the patient cannot tell it is a field at all. */
+  --field-bg: var(--card);
+  --field-fg: var(--card-foreground);
+  --field-border: var(--border);
+
+  --btn-primary-bg: var(--primary);
+  --btn-primary-fg: var(--primary-foreground);
+  --btn-quiet-bg: var(--secondary);
+  --btn-quiet-fg: var(--secondary-foreground);
+  --btn-quiet-border: var(--border);
+
+  /* The urgency chip: marigold fill, ink label, marigold-ink hairline. Kept as
+     one triple because splitting it is how 3.61:1 text gets shipped. */
+  --chip-urgency-bg: var(--urgency);
+  --chip-urgency-fg: var(--urgency-foreground);
+  --chip-urgency-border: var(--urgency-border);
+
+  /* MicPulse — the microphone level meter. Named for what it does. It is not
+     named after Nadi Pariksha or any other diagnostic procedure, and its label
+     is "I can hear you". Borrowing clinical vocabulary for a volume meter would
+     be a claim we have not earned. */
+  --micpulse-idle: var(--border);
+  --micpulse-active: var(--primary);
+  --micpulse-clip: var(--urgency); /* too loud is an urgency-coloured event
+                                              because it is the one mic state a
+                                              patient must actually act on */
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   COMPACT VIEWPORTS — one recalibration, not a second design.
+
+   Everything above is measured for the product: a 1080×1920 wall panel, read
+   standing up at arm's length. The same markup also has to work on a 375px phone,
+   because the receptionist will send somebody the link, because a reviewer will
+   open this on a laptop, and because a layout that only works at one size is a
+   layout nobody can check.
+
+   ── Why this is seven lines and not a hundred breakpoint variants ────────────
+   Tailwind's `@theme` (plain, NOT `inline`) emits these names as real custom
+   properties and every generated utility reads them through `var()` — verified by
+   overriding `--text-kiosk-title` on `documentElement` in a live browser and watching
+   the h1 go from 56px to 36px, not assumed from the docs. So re-declaring the scale
+   here retunes `text-kiosk-title`, `px-gutter` and everything built on them across
+   every screen at once. The alternative was `text-kiosk-lead md:text-kiosk-title` on
+   119 class strings, which is 119 chances to be inconsistent.
+
+   ── What is deliberately NOT re-tuned ───────────────────────────────────────
+     --spacing-touch*   A fingertip is the same size on a phone. 88/112/120 stand.
+                        `lib/a11y/targets.ts` is the record of why those numbers,
+                        and "the layout got tight" is not a reason to move them.
+     --text-kiosk-meta  Stays at 20px, the floor from `KIOSK_MIN_FONT_PX`. It is the
+                        smallest type a patient is ever shown, so it is the one value
+                        in the scale with nowhere to go. The compact column therefore
+                        compresses from the top down.
+     every colour       Contrast is a property of the pair, not of the viewport.
+
+   The break is at 48rem, which is Tailwind's `md`, so a `md:` variant in markup and
+   this block can never disagree about which side of the line a viewport is on.
+   `tests/unit/contrast.test.ts` gates both columns against `KIOSK_TYPE_PX` and
+   `KIOSK_TYPE_PX_COMPACT`; `KIOSK_COMPACT_BELOW` holds the 48rem.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (width < 48rem) {
+  :root {
+    /* 20 → 20. The floor. */
+    --text-kiosk-meta: 1.25rem;
+    --text-kiosk-meta--line-height: 1.75rem;
+    /* 24 → 22 */
+    --text-kiosk-body: 1.375rem;
+    --text-kiosk-body--line-height: 2rem;
+    /* 30 → 26 */
+    --text-kiosk-lead: 1.625rem;
+    --text-kiosk-lead--line-height: 2.25rem;
+    /* 34 → 28 */
+    --text-kiosk-option: 1.75rem;
+    --text-kiosk-option--line-height: 2.25rem;
+    /* 44 → 32 */
+    --text-kiosk-question: 2rem;
+    --text-kiosk-question--line-height: 2.5rem;
+    /* 56 → 36 */
+    --text-kiosk-title: 2.25rem;
+    --text-kiosk-title--line-height: 2.75rem;
+    /* 76 → 44 */
+    --text-kiosk-display: 2.75rem;
+    --text-kiosk-display--line-height: 3rem;
+
+    /* 48 → 20 and 72 → 32. A 48px gutter on a 375px screen leaves 279px of usable
+       width, which is where the real damage was: not the type, the column. */
+    --spacing-gutter: 1.25rem;
+    --spacing-gutter-lg: 2rem;
+
+    /* The pitch scale gets the same treatment, for the same reason and by the same
+       mechanism. `caption` (14px) and `body` (18px) are already phone-sized and are
+       left alone; the four display steps are not — a 72px `pitch-h1` on a 375px screen
+       is four words per line. Nobody reads a pitch deck standing at arm's length from a
+       wall, so unlike the kiosk column this one has no floor to defend, only a page
+       that has to hold together at any width.
+
+       24 → 20 */
+    --text-pitch-lead: 1.25rem;
+    --text-pitch-lead--line-height: 1.75rem;
+    /* 32 → 24 */
+    --text-pitch-h3: 1.5rem;
+    --text-pitch-h3--line-height: 2rem;
+    /* 48 → 30 */
+    --text-pitch-h2: 1.875rem;
+    --text-pitch-h2--line-height: 2.25rem;
+    /* 72 → 38 */
+    --text-pitch-h1: 2.375rem;
+    --text-pitch-h1--line-height: 2.625rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    /* iOS/Android silently inflate text in portrait; a kiosk layout is fixed. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    /* Sub-pixel AA on a large light panel makes 24px body text look thin. */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Focus must be visible on a kiosk with no hover and no cursor. Both surfaces
+     use --ring, which is >= 7:1 against its own background on each. */
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  /* Headings take the width-axis family. */
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* A patient jabs a button and the kiosk selects the label underneath. Text
+     selection is re-enabled per element where it is actually wanted (the doctor
+     console), not disabled per element here. */
+  @media (pointer: coarse) {
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+  }
+
+  /* §7. Honoured globally rather than per-component, so a scene added in a later
+     phase is covered before anyone remembers to think about it. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Windows/Android high-contrast: keep boundaries when colour is overridden. */
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}
+
+@layer utilities {
+  /* Screen-reader-only text, and the skip link that becomes visible on focus.
+     Hand-written rather than pulled from a dependency because the skip link is
+     the first thing a keyboard user meets. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .focusable-sr-only:not(:focus):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  /* The kiosk frame's height, and the one part of that layout that cannot be a
+     Tailwind class.
+
+     `min-h-dvh` was the bug. A flex column whose height is only a MINIMUM has no
+     definite size for `flex-1 min-h-0 overflow-y-auto` to resolve against, so the
+     middle never scrolled — it grew, the column grew with it, and at 375×812 the
+     footer sat at y=1308 with the primary button 500px below the fold. Measured in a
+     browser, not theorised. `components/kiosk/screen.tsx` promises the content moves
+     and the control never does; `height: 100dvh` is what keeps that promise, because
+     it is definite.
+
+     The escape hatch is for a viewport too short to hold a header and a footer at
+     once — a phone turned sideways. Pinning there would leave a ~60px scroll window,
+     so below 40rem of height the frame returns to document flow and the footer is
+     reached by scrolling. That is worse than pinned and far better than a keyhole,
+     and it is the honest trade rather than a layout that technically never scrolls. */
+  .kiosk-frame {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  @media (height < 40rem) {
+    .kiosk-frame {
+      height: auto;
+      min-height: 100dvh;
+    }
+  }
+}

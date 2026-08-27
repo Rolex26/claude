@@ -1,0 +1,129 @@
+<!doctype html>
+<!--
+  The offline fallback.
+
+  Served by public/sw.js when a navigation fails with no network. It is a REAL
+  document under the full CSP — src/proxy.ts deliberately does NOT exclude it:
+
+    * No <script>, and that is the requirement rather than a limitation. This page is
+      served from Cache Storage with the CSP header it was cached under, whose nonce is
+      long stale, so a script would be blocked however it got here.
+    * Inline <style> IS allowed (style-src keeps 'unsafe-inline'), so the page is
+      self-contained — "offline" means it cannot fetch a stylesheet either.
+
+  Recovery is the <meta http-equiv="refresh"> below and nothing else. Neither this page
+  nor sw.js retries. An earlier version claimed both did.
+
+  Colours are the bone/ink/drape primitives, hard-coded here as sRGB hex because a
+  static HTML file cannot import src/lib/design/tokens.ts. They are the CLIPPED
+  values from PRIMITIVE_HEX; if a primitive is re-measured, this file changes with
+  it. tests/unit/offline-page.test.ts is the gate that keeps the three in step — it
+  also asserts this page carries no script and promises no recovery it does not have.
+
+  It says nothing in six languages because there is no translation layer available
+  offline and a machine line would violate the audio-verification discipline. It
+  says one plain English sentence and shows a universal glyph instead.
+-->
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offline · MediKiosk</title>
+    <meta name="robots" content="noindex" />
+    <!--
+      The only recovery mechanism this page has. There is no script here, and sw.js does
+      not retry either; every navigation goes to the network first, so each refresh is a
+      real attempt at the live kiosk. Meta refresh is not governed by script-src.
+
+      20s is a WCAG 2.2.1 trade: an auto-refresh is a time limit and a screen reader
+      re-announces the document each time. Nothing here is lost — three sentences, no
+      form, no focus — and a dead panel in a waiting room otherwise stays dead.
+    -->
+    <meta http-equiv="refresh" content="20" />
+    <style>
+      :root {
+        --bone: #f7f5ef;
+        --ink: #141b24;
+        --drape-deep: #005b4b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        display: flex;
+        min-height: 100dvh;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1.5rem;
+        padding: 2rem;
+        background: var(--bone);
+        color: var(--ink);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        text-align: center;
+        /* The kiosk floor: nothing a patient reads is below 20px. */
+        font-size: 24px;
+        line-height: 1.5;
+      }
+      .mark {
+        width: 96px;
+        height: 96px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 44px;
+        font-weight: 700;
+      }
+      p {
+        margin: 0;
+        max-width: 32ch;
+      }
+      .hint {
+        color: var(--drape-deep);
+        font-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      A cloud with a slash: the universal "no connection" glyph. Inline SVG so it
+      needs no network, drawn in drape-deep, and marked aria-hidden because the
+      heading already carries the meaning for a screen reader. It is NOT the app
+      icon — this is a status, not a brand moment.
+    -->
+    <svg
+      class="mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#005b4b"
+      stroke-width="1.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6.5 18a4 4 0 0 1-.5-7.97 5 5 0 0 1 9.3-1.6" />
+      <path d="M20 16.5a3.5 3.5 0 0 0-2.6-3.4" />
+      <line x1="3" y1="3" x2="21" y2="21" />
+    </svg>
+
+    <h1>You are offline</h1>
+    <p>
+      MediKiosk needs the clinic network to save a patient's answers. It cannot
+      keep them on this device, so nothing is stored here while you wait.
+    </p>
+    <p class="hint">
+      Please tell the front desk. This screen checks the network every few seconds and
+      returns on its own once it is back.
+    </p>
+  </body>
+</html>
